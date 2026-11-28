@@ -38,7 +38,7 @@ def run_all(ds: Dataset, cfg: dict) -> list[Finding]:
     detectors = [
         ("beaconing", lambda: detect_beaconing(ds.conns, acfg["beaconing"], is_home)),
         ("dns", lambda: detect_dns_tunneling(ds.dns, acfg["dns"])),
-        ("port_scan", lambda: detect_port_scans(ds.conns, acfg["port_scan"])),
+        ("port_scan", lambda: detect_port_scans(ds.conns, acfg["port_scan"], is_home)),
         ("exfil", lambda: detect_exfiltration(ds.conns, acfg["exfil"], acfg["night_hours"], is_home,
                                               acfg["_tz"])),
         ("new_devices", lambda: detect_new_devices(ds.dhcp, cfg.get("assets_file"))),

@@ -126,3 +126,22 @@ def test_empty_dataset_raises_instead_of_reporting(tmp_path, cfg):
     cfg["source"]["files"].update(zeek_dir=str(tmp_path / "none"), suricata_eve=str(tmp_path / "eve*.json"))
     with pytest.raises(RuntimeError, match="No log data found"):
         pipeline(cfg)
+
+
+def test_busy_browsing_is_not_a_host_sweep():
+    """Real-lab false positive: a laptop opening answered HTTPS connections to 120 web servers."""
+    from homesiem.analytics.network import detect_port_scans
+
+    t0 = datetime(2026, 11, 28, 12, 0, tzinfo=timezone.utc)
+    is_home = make_home_check(["192.168.1.0/24"])
+    browsing = [Conn(t0 + timedelta(seconds=i), "192.168.1.100", 50000 + i, f"198.51.100.{i % 120}", 443, "tcp",
+                     orig_bytes=800, resp_bytes=20000, conn_state="closed") for i in range(240)]
+    cfg = {"min_unique_ports": 40, "window_s": 300}
+    assert detect_port_scans(browsing, cfg, is_home) == []
+    # ...but unanswered probes to the internet, or any sweep of the LAN, still are
+    probes = [Conn(t0 + timedelta(seconds=i), "192.168.1.100", 40000 + i, f"203.0.113.{i}", 23, "tcp",
+                   conn_state="new") for i in range(60)]
+    lan = [Conn(t0 + timedelta(seconds=i), "192.168.1.66", 40000 + i, "192.168.1.40", i + 1, "tcp",
+                resp_bytes=60, conn_state="closed") for i in range(60)]
+    assert len(detect_port_scans(probes, cfg, is_home)) == 1
+    assert len(detect_port_scans(lan, cfg, is_home)) == 1
