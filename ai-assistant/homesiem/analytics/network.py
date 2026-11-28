@@ -1,6 +1,7 @@
 """Port scans, large/odd-hour uploads and unknown devices."""
 from __future__ import annotations
 
+import ipaddress
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from pathlib import Path
@@ -14,11 +15,43 @@ from ..models import Conn, DhcpLease, Finding
 log = logging.getLogger(__name__)
 
 
-def detect_port_scans(conns: list[Conn], cfg: dict) -> list[Finding]:
-    """Many distinct destination ports (or hosts) touched by one source in a short window."""
+FAILED_STATES = {"S0", "REJ", "RSTO", "RSTOS0", "RSTR", "RSTRH", "SH", "SHR", "OTH"}
+
+
+def _is_broadcast(ip: str) -> bool:
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return a.is_multicast or ip.endswith(".255") or ip == "255.255.255.255"
+
+
+def _scan_like(c: Conn, is_home: Callable[[str], bool] | None) -> bool:
+    """Would this connection be part of a scan?
+
+    Normal browsing opens many *answered* connections to many *internet* hosts, which
+    must not look like a sweep. A scan either targets the home LAN or mostly gets no
+    answer (Zeek S0/REJ..., Suricata flows with zero bytes back).
+    """
+    if _is_broadcast(c.dst_ip):
+        return False  # mDNS / SSDP / NetBIOS announcements
+    failed = c.conn_state in FAILED_STATES or (
+        c.resp_bytes == 0 and (c.conn_state or "").lower() not in {"sf", "established", "closed"})
+    internal = is_home(c.dst_ip) if is_home else True
+    return internal or failed
+
+
+def detect_port_scans(conns: list[Conn], cfg: dict,
+                      is_home: Callable[[str], bool] | None = None) -> list[Finding]:
+    """Many distinct host:port pairs probed by one source in a short window.
+
+    Only scan-like connections are counted (see ``_scan_like``), so a busy laptop
+    talking to hundreds of web servers is not reported as a host sweep.
+    """
     by_src: dict[str, list[Conn]] = defaultdict(list)
     for c in conns:
-        by_src[c.src_ip].append(c)
+        if _scan_like(c, is_home):
+            by_src[c.src_ip].append(c)
 
     window = cfg["window_s"]
     findings = []
@@ -41,7 +74,7 @@ def detect_port_scans(conns: list[Conn], cfg: dict) -> list[Finding]:
             continue
         chunk = items[best[1]:best[2] + 1]
         targets = sorted({c.dst_ip for c in chunk})
-        failed = sum(1 for c in chunk if c.conn_state in {"S0", "REJ", "RSTOS0", "RSTR"})
+        failed = sum(1 for c in chunk if c.conn_state in FAILED_STATES or c.resp_bytes == 0)
         kind = "Host sweep" if len(targets) > 10 else "Port scan"
         findings.append(Finding(
             id=f"scan-{src}",
