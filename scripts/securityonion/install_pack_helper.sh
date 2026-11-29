@@ -9,7 +9,8 @@
 set -euo pipefail
 USER_NAME="${1:?usage: install_pack_helper.sh <linux-user>}"
 HELPER=/usr/local/sbin/homesiem-pack-eve
-SUDOERS=/etc/sudoers.d/homesiem
+# sorts last among /etc/sudoers.d files (sudo uses the last matching rule)
+SUDOERS=/etc/sudoers.d/zz-homesiem
 
 sudo tee "$HELPER" >/dev/null <<'HELPER_EOF'
 #!/usr/bin/env bash
@@ -30,8 +31,18 @@ HELPER_EOF
 sudo chown root:root "$HELPER"
 sudo chmod 755 "$HELPER"
 
-echo "$USER_NAME ALL=(root) NOPASSWD: $HELPER" | sudo tee "$SUDOERS.tmp" >/dev/null
+# 1) the rule allowing the user to run the helper as root
+# 2) a command-specific Defaults entry: sudo applies the LAST matching user rule, and on Security
+#    Onion a later "(ALL) ALL" rule (password required) wins over NOPASSWD. "!authenticate" for this
+#    one command is independent of rule order.
+printf '%s\n' "Defaults!$HELPER !authenticate" "$USER_NAME ALL=(root) NOPASSWD: $HELPER" | sudo tee "$SUDOERS.tmp" >/dev/null
 sudo chmod 440 "$SUDOERS.tmp"
 sudo visudo -cf "$SUDOERS.tmp"          # refuse to install a broken sudoers file
+sudo rm -f /etc/sudoers.d/homesiem      # older name used by the first version
 sudo mv "$SUDOERS.tmp" "$SUDOERS"
-echo "OK - test with: sudo -n $HELPER 60 | tar tzf -"
+sudo -k                                 # forget the cached password so the test below is honest
+if sudo -n "$HELPER" 1 >/dev/null; then
+  echo "OK - passwordless helper works"
+else
+  echo "WARNING: sudo still asks for a password - check: sudo -l" >&2; exit 1
+fi

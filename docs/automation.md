@@ -37,7 +37,13 @@ ssh -t alpkcgl_@192.168.1.250 "bash ~/install_pack_helper.sh alpkcgl_"
 ssh alpkcgl_@192.168.1.250 "sudo -n /usr/local/sbin/homesiem-pack-eve 60 | tar tzf -"   # lists eve files
 ```
 
-The helper validates its argument, writes the archive to **stdout** (nothing written as root to a
+sudo applies the **last** matching rule, and on Security Onion the account's general
+`(ALL) ALL` rule (password required) comes after the helper rule, so `NOPASSWD` alone is ignored
+(`sudo -l` shows the order). The installer therefore also adds a command-specific
+`Defaults!/usr/local/sbin/homesiem-pack-eve !authenticate`, which does not depend on rule order and
+only affects this one command. The installer
+clears the sudo password cache (`sudo -k`) before testing, so a cached password cannot hide a
+broken rule. The helper validates its argument, writes the archive to **stdout** (nothing written as root to a
 fixed path, so no `/tmp` symlink tricks), and the sudoers file is checked with `visudo -c` before
 it is installed.
 
