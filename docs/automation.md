@@ -61,11 +61,14 @@ No password prompt should appear. The log of every run is saved as `reports\week
 $script = "$HOME\Documents\HomeLabSiemAi\scripts\weekly_report.ps1"
 $action  = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`" -SoUser alpkcgl_"
 $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday -At 9am
+# StartWhenAvailable: if the PC was off at 9:00, run as soon as it is on again
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2)
 Register-ScheduledTask -TaskName "HomeLabSiemAi weekly report" -Action $action -Trigger $trigger `
-  -Description "Fetch 7 days of Security Onion logs and run the local AI analysis"
+  -Settings $settings -Description "Fetch 7 days of Security Onion logs and run the local AI analysis"
 ```
 
-The task runs while you are logged in. Run it once on demand with
+The task runs while you are logged in. At that time **Docker Desktop and the Security Onion VM
+must be running**; otherwise the task stops with a clear error and keeps the previous logs. Run it once on demand with
 `Start-ScheduledTask "HomeLabSiemAi weekly report"`; remove it with
 `Unregister-ScheduledTask "HomeLabSiemAi weekly report"`.
 
