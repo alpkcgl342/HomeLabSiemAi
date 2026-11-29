@@ -119,6 +119,14 @@ HomeLabSiemAi/
 | [Security Onion kurulumu](docs/setup-security-onion.md) | Donanım, port mirroring, VM, kurallar |
 | [Tespit kataloğu](docs/detection-catalog.md) | Tüm kurallar ve MITRE ATT&CK eşlemesi |
 | [Tespitlerin test edilmesi](docs/testing-detections.md) | CI testleri, canlı simülasyon, ince ayar |
+| [Haftalık otomasyon](docs/automation.md) | SSH anahtarı, en az yetkili sudo yardımcısı, zamanlanmış haftalık rapor |
+
+## Durum
+
+Proje, gerçek bir ev ağında **VirtualBox üzerindeki Security Onion 3.4 (EVAL)** ile uçtan uca test
+edildi: özel Suricata kuralları doğrudan bu repodan çekiliyor, Security Onion için yazılan Sigma
+kuralları canlı trafikte alarm üretti ve yapay zeka paneli gerçek Suricata eve.json verisini analiz etti.
+Sonuçlar, ince ayarlar ve öğrenilenler [proje raporunda](docs/report/project-report.tr.md).
 
 ## Etik ve gizlilik
 

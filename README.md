@@ -111,7 +111,15 @@ HomeLabSiemAi/
 | [Security Onion setup](docs/setup-security-onion.md) | Hardware, port mirroring, VM, rules, connecting the assistant |
 | [Detection catalog](docs/detection-catalog.md) | Every rule/analytic with MITRE ATT&CK mapping |
 | [Testing detections](docs/testing-detections.md) | CI replay tests, live simulation, tuning |
+| [Weekly automation](docs/automation.md) | SSH key, least-privilege sudo helper, scheduled weekly report |
 | [Project report (TR)](docs/report/project-report.tr.md) | Full project write-up in Turkish |
+
+## Status
+
+Tested end to end on **Security Onion 3.4 (EVAL) in VirtualBox** on a real home network:
+custom Suricata rules are pulled straight from this repository, Sigma rules for Security Onion
+fired on live traffic, and the AI panel analysed real Suricata eve.json data. Results, tuning and
+lessons learned are in the [project report (TR)](docs/report/project-report.tr.md).
 
 ## Ethics & privacy
 

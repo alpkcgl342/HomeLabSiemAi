@@ -51,6 +51,11 @@ Onion 3.4 with *CONVERT → TEST IN KIBANA* (10 matching `suricata.dns` events f
 | HOMENET Dynamic DNS or Tunnelling Service Lookup | medium | [T1568](https://attack.mitre.org/techniques/T1568/) |
 | HOMENET Long Random TXT DNS Query | high | [T1071.004](https://attack.mitre.org/techniques/T1071/004/) |
 | HOMENET DNS Lookup of Cryptocurrency Mining Pool | high | [T1496](https://attack.mitre.org/techniques/T1496/) |
+| HOMENET Large Single Upload to Internet | medium | [T1048](https://attack.mitre.org/techniques/T1048/) |
+| HOMENET Outbound Connection to Port Commonly Used by Malware | medium | [T1571](https://attack.mitre.org/techniques/T1571/) |
+
+The two connection rules (`service: conn`) use the ECS fields of `suricata.conn` documents and
+still need a *CONVERT* check in the lab.
 
 ## Behavioural analytics - `ai-assistant/homesiem/analytics/`
 

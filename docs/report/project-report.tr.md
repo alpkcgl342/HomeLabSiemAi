@@ -1,7 +1,7 @@
 # Yapay Zeka Destekli Ev Ağı SIEM Projesi — Proje Raporu
 
-> **Durum:** Bu rapor, sentetik veri ve otomatik testlerle elde edilen sonuçları içerir.
-> `▢` ile işaretli alanları kendi Security Onion kurulumunuzdan aldığınız sonuçlarla doldurun.
+> **Durum:** Bu rapor; otomatik testleri, sentetik veri sonuçlarını ve 21-28 Kasım 2026 arasında
+> gerçek ev ağında (Security Onion 3.4 EVAL) yapılan testlerin sonuçlarını içerir.
 
 ## Özet
 
@@ -62,10 +62,10 @@ sona erdiği için 3.x tercih edildi. Ayrıntılı adımlar: [setup-security-oni
 | 2 | VirtualBox VM'i oluşturuldu: Oracle Linux 9.x, 4 vCPU, 12 GB RAM, 200 GB dinamik disk |
 | 3 | İki köprü (bridged) ağ kartı: enp0s3 yönetim, enp0s8 dinleme (promiscuous: Allow All) |
 | 4 | EVAL kurulumu: statik IP `192.168.1.250/24`, gateway `192.168.1.1`, web erişimi yalnızca analist PC'ye (`192.168.1.100`) açık |
-| 5 | `HOME_NET` ve `DNS_SERVERS` değişkenleri tanımlandı ▢ |
-| 6 | Özel kurallar Detections ekranından eklendi ▢ |
+| 5 | `HOME_NET` varsayılan (RFC 1918) bırakıldı; `DNS_SERVERS` = modem (`192.168.1.1`) + sensör (`192.168.1.250`) |
+| 6 | 18 Suricata kuralı GitHub'daki ham dosya URL'si üzerinden ayrı bir kural seti (`homelabsiemai`) olarak eklendi; Sigma kuralları Detections ekranından eklendi |
 | 7 | `docker compose up -d ollama panel` ile Ollama ve web paneli başlatıldı, `llama3.1:8b` indirildi |
-| 8 | Loglar `fetch_so_logs.sh` ile çekildi, panelden analiz çalıştırıldı ▢ |
+| 8 | Loglar `fetch_so_logs.ps1` ile SSH üzerinden çekildi, web panelinden analiz çalıştırıldı |
 
 **Kullanılan donanım:** Windows ana makine, 32 GB RAM, 12 iş parçacığı, kablolu Ethernet (Realtek GbE).
 Port mirroring switch'i yok; ilk aşamada sensör ana makinenin kendi trafiğini ve ağdaki yayın
@@ -145,25 +145,50 @@ akşam saatlerindeki yoğun trafiği gibi bulgular, ince ayar gerektiren tipik y
 
 ### 7.3 Canlı ortam testleri
 
-`scripts/simulation/run_safe_tests.sh` ile kendi ağımda yaptığım testlerin sonuçları:
+Testler analist bilgisayarından (Windows, `192.168.1.100`) zararsız isteklerle yapıldı ve
+Security Onion **Alerts** ekranında, ardından yapay zeka panelinde kontrol edildi.
 
-| Test | Suricata | Sigma | Analitik | AI risk | Not |
-|---|---|---|---|---|---|
-| portscan | ▢ | – | ▢ | ▢ | |
-| ssh_bruteforce | ▢ | – | – | ▢ | |
-| doh | ▢ | – | – | ▢ | |
-| dns_tunnel | ▢ | ▢ | ▢ | ▢ | |
-| dyndns | ▢ | ▢ | – | ▢ | |
-| remote_tool | ▢ | – | – | ▢ | |
+| Test (komut) | Suricata | Sigma | AI risk | Not |
+|---|---|---|---|---|
+| Nmap user-agent (`curl -A "...Nmap Scripting Engine..." http://example.com`) | ✔ ET SCAN Possible Nmap User-Agent Observed | – | – | Uçtan uca zincirin ilk kanıtı |
+| DoH (`curl https://cloudflare-dns.com/dns-query...`) | ✔ HOMENET 9100004 + ET INFO Cloudflare DoH | – | 8/10 | Özel kural ile ET kuralı aynı olayı yakaladı |
+| Yerel DNS'i atlama (`nslookup example.com 1.1.1.1`) | ✔ HOMENET 9100003 | – | 8/10 | `DNS_SERVERS` ayarı sonrası çalıştı |
+| Uzaktan erişim aracı (`curl https://anydesk.com`) | ✔ HOMENET 9100013 | – | – | |
+| Dinamik DNS (`nslookup homesiem-test.duckdns.org`) | ✔ HOMENET 9100006 + ET DYN_DNS | ✔ HOMENET Dynamic DNS (Sigma) | 5/10 | Aynı olay üç farklı kuralla tespit edildi |
+| Hatalı web girişleri (SOC) | – | ✔ Security Onion - SOC Login Failure (×5) | – | Kurulum sırasındaki gerçek hatalı girişler |
+| Port taraması / SSH kaba kuvvet / DNS tünelleme | yapılmadı | | | Ağda Linux test makinesi yoktu; bu senaryolar PCAP tekrar testi (18/18) ve sentetik veriyle doğrulandı |
+
+**Detection-as-code doğrulaması:** Kuralların önem derecesi (`signature_severity`) GitHub'da bir
+PR ile güncellendi; Security Onion'da *Suricata FULL UPDATE* sonrası 18 kuralın önem derecesi
+"unknown" değerinden high/low değerlerine geçti. Kural kaynağı Git olduğu için her değişiklik
+CI'da test ediliyor ve sensöre otomatik dağıtılıyor.
 
 ## 8. Gerçek ağdan gözlemler
 
-▢ Bir haftalık gerçek trafik üzerinde aşağıdaki gözlemleri doldurun:
+28 Kasım 2026'da yaklaşık 1 saatlik gerçek trafik (Suricata eve.json) yapay zeka paneliyle analiz edildi:
 
-* Toplam bağlantı / DNS sorgusu / alarm sayısı: ▢
-* En çok trafik üreten cihaz: ▢
-* Yanlış pozitifler ve yapılan ince ayarlar (ör. akıllı TV telemetrisi, bulut yedekleme): ▢
-* Yapay zeka değerlendirmesinin isabeti (ör. 20 bulgunun kaçında öneri doğruydu): ▢
+* **Hacim:** 2.286 bağlantı, 530 DNS sorgusu, 11 Suricata alarmı, 5 iç cihaz.
+* **En çok veri gönderen cihaz:** analist bilgisayarı (`192.168.1.100`, ~40 MB) - sensör yalnızca
+  bu bilgisayarın trafiğini ve ağdaki yayın trafiğini gördüğü için beklenen bir sonuç.
+* **En çok sorgulanan alan adı:** `dns.google` (120 sorgu). Bilgisayarın DNS'i modem yerine doğrudan
+  Google'a ayarlıydı ve tarayıcı DNS-over-HTTPS kullanıyordu.
+
+**Yanlış pozitifler ve yapılan ince ayarlar:**
+
+| Bulgu | Neden | Yapılan düzenleme |
+|---|---|---|
+| "Host sweep from 192.168.1.100: 114 host:port pairs" | Normal web gezintisi; dedektör cevap alan internet bağlantılarını da sayıyordu | Dedektör yalnızca ağ içi hedefleri ve cevapsız bağlantıları sayacak şekilde değiştirildi, test eklendi |
+| Sürekli "DNS query bypassing local resolver" | Windows DNS ayarı Google'a yönlendirilmişti | Windows DNS'i modeme çevrildi |
+| Sensörün kendi DNS sorguları | Security Onion kurulumda 8.8.8.8 kullanacak şekilde ayarlandı | Sensör IP'si `DNS_SERVERS` listesine eklendi |
+| ET USER_AGENTS Steam HTTP Client | Bilgisayarda Steam istemcisi | Bilgi amaçlı bırakıldı (tuning adayı) |
+| Her DNS sorgusunda çift Sigma eşleşmesi | Suricata hem sorguyu hem cevabı logluyor | Kurallara `dns.query.type: request` filtresi eklendi |
+
+**Yapay zeka değerlendirmesi:** Gerçek verideki 11 bulgunun tamamında model riski makul sıraladı:
+test kaynaklı DNS bypass ve DoH en üstte (8/10), bilgi amaçlı ET INFO alarmları en altta (2/10).
+Öneriler doğru ancak genel kalmaya eğilimli. **Önemli bir hata da gözlemlendi:** Yanlış dosya yolu
+nedeniyle **sıfır olay** okunduğunda model yine de "şüpheli aktivite tespit edilmedi, ağ normal
+çalışıyor" yazdı. Bu, LLM'lerin veri yokken bile kendinden emin cevap üretebildiğini gösterdi.
+Koda, veri bulunamazsa analizi durduran ve hatayı açıkça gösteren bir koruma eklendi.
 
 ## 9. Kısıtlar
 
@@ -172,15 +197,46 @@ akşam saatlerindeki yoğun trafiği gibi bulgular, ince ayar gerektiren tipik y
 * 7-8B parametreli yerel modeller büyük bulut modellerine göre daha zayıf akıl yürütür ve
   GPU olmadan yavaş çalışır.
 * Sentetik veri gerçek ağ çeşitliliğini tam olarak yansıtmaz. Eşik değerleri gerçek veriyle ayarlanmalıdır.
+* Port mirroring switch'i olmadığı için sensör şu an yalnızca analist bilgisayarının trafiğini ve ağdaki
+  yayın trafiğini görüyor; diğer cihazların internet trafiği kapsam dışında.
+* LLM, veri olmadığında bile güven verici bir özet yazabiliyor; çıktısı her zaman ham veriyle doğrulanmalı.
+* Taşınabilir Sigma kuralları (`product: zeek`) Security Onion'ın dönüşüm hattında eşlenmiyor; platforma
+  özel kural sürümleri gerekiyor.
 
-## 10. Gelecek çalışmalar
+## 10. Otomasyon ve gelecek çalışmalar
+
+**Haftalık otomatik rapor** ([automation.md](../automation.md)): Windows Görev Zamanlayıcısı her
+pazartesi son 7 günün loglarını SSH anahtarıyla çeker ve yerel LLM ile analiz eder. Sensörde hesaba genel
+şifresiz sudo verilmedi; yalnızca argümanını doğrulayan ve çıktısını stdout'a yazan tek bir yardımcı
+komut (`homesiem-pack-eve`) şifresiz çalıştırılabiliyor (en az yetki ilkesi).
+
+Gelecek çalışmalar:
 
 * GeoIP ve tehdit istihbaratı (abuse.ch, OTX) ile zenginleştirme
 * Yüksek riskli bulgular için Telegram ve e-posta bildirimi
 * Doğrulanmış bulgulardan LLM yardımıyla otomatik Sigma kuralı önerisi
 * Rapor geçmişi için dashboard
 
-## 11. Etik
+## 11. Öğrenilenler
+
+* **SIEM mimarisi:** Trafik yakalama (sensör), depolama (Elasticsearch), arama (Hunt/Kibana) ve alarm
+  üretimi (Suricata, ElastAlert) katmanları ve sensörün kapsamını belirleyen ağ topolojisi.
+* **Tespit mühendisliği:** Suricata kuralı yazma, eşik değerleri, MITRE ATT&CK etiketleme; Sigma kurallarının
+  platform alan adlarına bağımlılığı; kuralların PCAP tekrarıyla ve canlı trafikle test edilmesi;
+  yanlış pozitiflerin veriyle ayarlanması.
+* **Detection-as-code:** Kuralların Git'te tutulması, CI ile test edilmesi ve sensöre otomatik dağıtılması.
+* **Veriyle doğrulama:** "Zeek verisi var" varsayımının Kibana Dev Tools sorgularıyla yanlışlanması ve
+  asistanın gerçek alan adlarına göre güncellenmesi.
+* **Yapay zeka:** Yerel LLM'in gizlilik avantajı ve performans bedeli; prompt injection'a karşı log
+  alanlarının veri olarak verilmesi; boş veride sahte "her şey yolunda" çıktısı.
+* **Sorun giderme:** Klavye düzeni farkı yüzünden kayıtlı şifrenin çalışmaması (ISO kurtarma ile çözüldü),
+  VM "durum kaydet" ile kapatılınca saatin kaymasıyla oluşan 403 hataları, Docker Compose'un yerel imajı
+  uzak kayıttan çekmeye çalışması, yanlış dosya yolu ile boş analiz, kurulum ISO'su takılıyken
+  disk silme onayı ile karşılaşma.
+* **Güvenli geliştirme:** Yerel web panelinde CSP, Host başlığı kontrolü, XSS'e karşı güvenli DOM kullanımı;
+  gerçek MAC/IP bilgilerinin repoya girmemesi.
+
+## 12. Etik
 
 Yalnızca proje sahibine ait ev ağı izlendi ve hanede yaşayanlar bilgilendirildi. Repoya gerçek log
 konulmadı. Paylaşılan tüm örnekler sentetiktir ya da `sanitize_logs.py` ile anonimleştirilmiştir.

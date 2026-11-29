@@ -1,0 +1,27 @@
+title: HOMENET Large Single Upload to Internet (Possible Exfiltration)
+id: 4969f08a-350b-456b-a158-a180ce31340b
+status: experimental
+description: One connection sent more than 500 MB from a home device to an internet host. Cloud backups are the usual benign cause - add them to the filter.
+references:
+  - https://attack.mitre.org/techniques/T1048/
+author: HomeLabSiemAi
+date: 2026-11-30
+tags:
+  - attack.exfiltration
+  - attack.t1048
+logsource:
+  category: network
+  service: conn
+detection:
+  selection:
+    client.ip_bytes|gte: 500000000
+    source.ip|cidr: '192.168.0.0/16'
+  filter_internal:
+    destination.ip|cidr:
+      - '10.0.0.0/8'
+      - '172.16.0.0/12'
+      - '192.168.0.0/16'
+  condition: selection and not filter_internal
+falsepositives:
+  - Cloud backup (iCloud, Google Photos, OneDrive), video uploads
+level: medium
