@@ -29,6 +29,17 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 $dest = Join-Path $repo "so-logs\suricata"
 New-Item -ItemType Directory -Force -Path $dest | Out-Null
+
+# Reachability check first: if the VM is off/paused we must not wipe the previous logs,
+# and the error should say "VM unreachable" instead of blaming SSH keys or sudoers.
+$tcp = New-Object System.Net.Sockets.TcpClient
+try {
+    $ok = $tcp.ConnectAsync($SoHost, 22).Wait(5000) -and $tcp.Connected
+} catch { $ok = $false } finally { $tcp.Close() }
+if (-not $ok) {
+    throw "Security Onion ($SoHost) is not reachable on port 22. Is the VM running (not paused/saved) and its network adapter connected?"
+}
+
 if ($Clean) { Get-ChildItem $dest -Filter "eve*" | Remove-Item -Force }
 $minutes = $Hours * 60
 $archive = Join-Path $dest "homesiem-eve.tgz"
@@ -37,7 +48,8 @@ if ($Helper) {
     Write-Host "==> Streaming eve.json files of the last $Hours h from $SoHost (helper mode)"
     # cmd /c keeps the binary stream intact (PowerShell 5.1 redirection would re-encode it)
     cmd /c "ssh -o BatchMode=yes $SoUser@$SoHost ""sudo -n /usr/local/sbin/homesiem-pack-eve $minutes"" > ""$archive"""
-    if ($LASTEXITCODE -ne 0) { throw "Helper mode failed (SSH key or sudoers rule missing?) - exit $LASTEXITCODE" }
+    if ($LASTEXITCODE -eq 255) { throw "SSH failed (exit 255): connection or SSH key problem. Test with: ssh -o BatchMode=yes $SoUser@$SoHost true" }
+    if ($LASTEXITCODE -ne 0) { throw "Helper failed on the sensor (exit $LASTEXITCODE): sudoers rule missing? Test with: ssh $SoUser@$SoHost 'sudo -k; sudo -n /usr/local/sbin/homesiem-pack-eve 60 | tar tzf -'" }
 }
 else {
     $remote = @"
