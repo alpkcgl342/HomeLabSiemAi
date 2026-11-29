@@ -9,8 +9,7 @@
 set -euo pipefail
 USER_NAME="${1:?usage: install_pack_helper.sh <linux-user>}"
 HELPER=/usr/local/sbin/homesiem-pack-eve
-# sudoers uses the LAST matching rule. Security Onion ships its own files in /etc/sudoers.d,
-# and a later "ALL=(ALL) ALL" rule for the same user would cancel NOPASSWD - so sort last.
+# sorts last among /etc/sudoers.d files (sudo uses the last matching rule)
 SUDOERS=/etc/sudoers.d/zz-homesiem
 
 sudo tee "$HELPER" >/dev/null <<'HELPER_EOF'
@@ -32,7 +31,11 @@ HELPER_EOF
 sudo chown root:root "$HELPER"
 sudo chmod 755 "$HELPER"
 
-echo "$USER_NAME ALL=(root) NOPASSWD: $HELPER" | sudo tee "$SUDOERS.tmp" >/dev/null
+# 1) the rule allowing the user to run the helper as root
+# 2) a command-specific Defaults entry: sudo applies the LAST matching user rule, and on Security
+#    Onion a later "(ALL) ALL" rule (password required) wins over NOPASSWD. "!authenticate" for this
+#    one command is independent of rule order.
+printf '%s\n' "Defaults!$HELPER !authenticate" "$USER_NAME ALL=(root) NOPASSWD: $HELPER" | sudo tee "$SUDOERS.tmp" >/dev/null
 sudo chmod 440 "$SUDOERS.tmp"
 sudo visudo -cf "$SUDOERS.tmp"          # refuse to install a broken sudoers file
 sudo rm -f /etc/sudoers.d/homesiem      # older name used by the first version
