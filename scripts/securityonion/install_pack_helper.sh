@@ -9,7 +9,9 @@
 set -euo pipefail
 USER_NAME="${1:?usage: install_pack_helper.sh <linux-user>}"
 HELPER=/usr/local/sbin/homesiem-pack-eve
-SUDOERS=/etc/sudoers.d/homesiem
+# sudoers uses the LAST matching rule. Security Onion ships its own files in /etc/sudoers.d,
+# and a later "ALL=(ALL) ALL" rule for the same user would cancel NOPASSWD - so sort last.
+SUDOERS=/etc/sudoers.d/zz-homesiem
 
 sudo tee "$HELPER" >/dev/null <<'HELPER_EOF'
 #!/usr/bin/env bash
@@ -33,5 +35,11 @@ sudo chmod 755 "$HELPER"
 echo "$USER_NAME ALL=(root) NOPASSWD: $HELPER" | sudo tee "$SUDOERS.tmp" >/dev/null
 sudo chmod 440 "$SUDOERS.tmp"
 sudo visudo -cf "$SUDOERS.tmp"          # refuse to install a broken sudoers file
+sudo rm -f /etc/sudoers.d/homesiem      # older name used by the first version
 sudo mv "$SUDOERS.tmp" "$SUDOERS"
-echo "OK - test with: sudo -n $HELPER 60 | tar tzf -"
+sudo -k                                 # forget the cached password so the test below is honest
+if sudo -n "$HELPER" 1 >/dev/null; then
+  echo "OK - passwordless helper works"
+else
+  echo "WARNING: sudo still asks for a password - check: sudo -l" >&2; exit 1
+fi

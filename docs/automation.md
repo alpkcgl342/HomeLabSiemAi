@@ -37,7 +37,10 @@ ssh -t alpkcgl_@192.168.1.250 "bash ~/install_pack_helper.sh alpkcgl_"
 ssh alpkcgl_@192.168.1.250 "sudo -n /usr/local/sbin/homesiem-pack-eve 60 | tar tzf -"   # lists eve files
 ```
 
-The helper validates its argument, writes the archive to **stdout** (nothing written as root to a
+The sudoers rule is installed as `/etc/sudoers.d/zz-homesiem`: sudo applies the **last** matching
+rule, and Security Onion's own sudoers files would otherwise override `NOPASSWD`. The installer
+clears the sudo password cache (`sudo -k`) before testing, so a cached password cannot hide a
+broken rule. The helper validates its argument, writes the archive to **stdout** (nothing written as root to a
 fixed path, so no `/tmp` symlink tricks), and the sudoers file is checked with `visudo -c` before
 it is installed.
 
