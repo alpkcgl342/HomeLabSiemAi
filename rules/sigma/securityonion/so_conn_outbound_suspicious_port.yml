@@ -1,0 +1,34 @@
+title: HOMENET Outbound Connection to Port Commonly Used by Malware
+id: 95db6d5a-f4e4-4cb6-8af2-b05f38317b9e
+status: experimental
+description: A home device connected to an internet host on a port typical for reverse shells, IRC botnets or RATs.
+references:
+  - https://attack.mitre.org/techniques/T1571/
+author: HomeLabSiemAi
+date: 2026-11-30
+tags:
+  - attack.command-and-control
+  - attack.t1571
+logsource:
+  category: network
+  service: conn
+detection:
+  selection:
+    source.ip|cidr: '192.168.0.0/16'
+    destination.port:
+      - 4444
+      - 1337
+      - 31337
+      - 6666
+      - 6667
+      - 6697
+      - 5555
+  filter_internal:
+    destination.ip|cidr:
+      - '10.0.0.0/8'
+      - '172.16.0.0/12'
+      - '192.168.0.0/16'
+  condition: selection and not filter_internal
+falsepositives:
+  - Some games and IoT vendor clouds use high ports - tune per device
+level: medium
