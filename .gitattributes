@@ -1,0 +1,10 @@
+# Shell scripts run on Linux (Security Onion, CI, Docker) and break with Windows CRLF
+# line endings ("set: pipefail\r: invalid option"). Always check them out with LF.
+*.sh    text eol=lf
+*.py    text eol=lf
+*.rules text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+Dockerfile text eol=lf
+# PowerShell scripts are for Windows
+*.ps1   text eol=crlf
